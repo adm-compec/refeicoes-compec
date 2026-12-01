@@ -293,7 +293,7 @@ function pessoas(){
   const L=[...m.values()];
   /* junta equipes repetidas: mesmo nome com/sem acento, e apelidos da mesma equipe */
   const semAc=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s*-\s*/g,' - ').replace(/\s+/g,' ').trim();
-  const APELIDO={'MARCOS - MASSA':'MASSA','MARCOS MASSA':'MASSA'};
+  const APELIDO={'MARCOS - MASSA':'ANTONIO MARCOS','MARCOS MASSA':'ANTONIO MARCOS','MASSA':'ANTONIO MARCOS','PAVIMENTACAO 02':'CLEITON','PAVIMENTACAO 2':'CLEITON','PAVIMENTACAO DOIS':'CLEITON'};
   const pref={};
   L.forEach(p=>{const k=APELIDO[semAc(p.eq)]||semAc(p.eq);const n=String(p.eq||'').trim().toUpperCase();const ac=x=>(x.match(/[^\x00-\x7F]/g)||[]).length;
     if(APELIDO[semAc(p.eq)])return;if(!pref[k]||ac(n)>ac(pref[k]))pref[k]=n});
