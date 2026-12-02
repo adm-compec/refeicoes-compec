@@ -418,12 +418,12 @@ async function sincronizar(forcar){
     let itens=(await fila.todos()).sort((a,b)=>a.uid.localeCompare(b.uid));
     const dups=[],negados=[];
     while(itens.length){
-      const lote=itens.splice(0,10);
-      const j=await api({acao:'enviar',auth,itens:lote},60000);
+      const lote=itens.splice(0,5);
+      const j=await api({acao:'enviar',auth,itens:lote},120000);
       for(const r of j.res){
         const it=lote.find(x=>x.uid===r.uid);if(!it)continue;
         if(it.tipo==='desfazer'){if(!r.desf)continue;await fila.del(r.uid);const k=key(it.data,it.ref,it.pid);if(r.st==='negado'){delete DESF[k];negados.push(`${it.nome} (${REF.find(x=>x.k===it.ref).n} ${br(it.data)}): ${r.erro}`)}else forcar=true;LS.set('desf',DESF);continue}
-        if(r.st==='ok'||r.st==='dup'){await fila.del(r.uid);if(it.tipo==='assin'){const k=key(it.data,it.ref,it.pid);if(LOC[k]){if(r.st==='dup'){LOC[k].dup=true;dups.push(`${it.nome} (${REF.find(x=>x.k===it.ref).n} ${br(it.data)}) já tinha sido assinado por ${r.ap}`)}else LOC[k].sent=true}}}
+        if(r.st==='ok'||r.st==='dup'){await fila.del(r.uid);if(it.tipo==='assin'){const k=key(it.data,it.ref,it.pid);if(r.st==='dup'&&r.ap===auth.ap)r.st='ok';/* reenvio do próprio apontador: já estava gravado */if(LOC[k]){if(r.st==='dup'){LOC[k].dup=true;dups.push(`${it.nome} (${REF.find(x=>x.k===it.ref).n} ${br(it.data)}) já tinha sido assinado por ${r.ap}`)}else LOC[k].sent=true}}}
       }
       LS.set('local',LOC);
     }
