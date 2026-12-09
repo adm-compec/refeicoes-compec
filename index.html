@@ -138,21 +138,21 @@ button.desf{display:block;margin-top:4px;background:none;border:0;padding:6px 0;
   </div>
   <div class="row" style="margin-bottom:10px;align-items:center">
     <label class="chk"><input type="checkbox" id="pend"> Só quem falta assinar</label>
-    <button class="btn sec" id="addT" style="flex:0 0 auto">+ Terceiro / visitante</button>
+    <button class="btn sec" id="addT" style="flex:0 0 auto">+ Incluir pessoa</button>
   </div>
   <div class="list" id="lista"></div>
 </section>
 
 <section id="v-pe" hidden>
   <h2 class="s">Pessoas</h2>
-  <p class="note">Efetivos entram e saem sozinhos todo dia às 5h, lidos das relações de funcionários CG 256 e CG 257. Aqui você desliga terceiros e visitantes e ajusta a obra principal, que é só a sugestão na hora de assinar.</p>
+  <p class="note">Efetivos entram e saem sozinhos todo dia às 5h, lidos das relações de funcionários CG 256 e CG 257. Efetivo novo incluído pelo apontador fica como PROVISÓRIO e, quando aparece na relação, é juntado sozinho ao cadastro oficial (as refeições dele vão junto). Aqui você desliga terceiros e visitantes e ajusta a obra principal, que é só a sugestão na hora de assinar.</p>
   <div class="row" style="margin-bottom:10px">
     <button class="btn sec" id="sinc">Ler as relações agora</button>
     <span class="note" id="sincMsg"></span>
   </div>
   <div class="row" style="margin-bottom:10px">
     <label>Buscar nome<input id="buscaP" placeholder="Digite parte do nome" autocomplete="off"></label>
-    <label>Mostrar<select id="fPes"><option value="A">Ativos</option><option value="D">Desligados</option><option value="?">Sem obra principal</option><option value="T">Terceiros</option><option value="V">Visitantes</option></select></label>
+    <label>Mostrar<select id="fPes"><option value="A">Ativos</option><option value="D">Desligados</option><option value="?">Sem obra principal</option><option value="T">Terceiros</option><option value="V">Visitantes</option><option value="N">Efetivos provisórios</option></select></label>
   </div>
   <div class="list" id="listaP"></div>
 </section>
@@ -225,8 +225,10 @@ button.desf{display:block;margin-top:4px;background:none;border:0;padding:6px 0;
 </form></dialog>
 
 <dialog id="dTer"><form class="dlg" id="fTer">
-  <h2>Incluir terceiro ou visitante</h2>
+  <h2>Incluir pessoa</h2>
+  <p class="note" style="margin:0">Antes de incluir, busque o nome na lista: a pessoa pode já estar cadastrada.</p>
   <div class="seg" id="tipoT">
+    <button type="button" aria-pressed="false" data-t="E">Efetivo novo<small>Compec, ainda fora da relação</small></button>
     <button type="button" aria-pressed="true" data-t="T">Terceiro<small>empresa contratada</small></button>
     <button type="button" aria-pressed="false" data-t="V">Visitante<small>por conta da obra</small></button>
   </div>
@@ -288,8 +290,8 @@ async function api(req,tempo=25000){
 /* ======== pessoas ======== */
 function pessoas(){
   const m=new Map();
-  (D?.pessoas||[]).forEach(p=>m.set(p[0],{id:p[0],nome:p[1],emp:p[2],fun:p[3],t:p[4],eq:p[5],obra:p[6],desl:p[7]}));
-  EXTRA.forEach(p=>{if(!m.has(p.id))m.set(p.id,{id:p.id,nome:p.nome,emp:p.emp,fun:p.fun,t:p.t,eq:p.t==='V'?'VISITANTES':'TERCEIROS',obra:p.obra,desl:''})});
+  (D?.pessoas||[]).forEach(p=>m.set(p[0],{id:p[0],nome:p[1],emp:p[2],fun:p[3],t:p[4],eq:p[5],obra:p[6],desl:p[7],prov:p[8]||0}));
+  EXTRA.forEach(p=>{if(!m.has(p.id))m.set(p.id,{id:p.id,nome:p.nome,emp:p.emp,fun:p.fun,t:p.t,eq:p.prov?'NOVOS (PROVISÓRIO)':p.t==='V'?'VISITANTES':'TERCEIROS',obra:p.obra,desl:'',prov:p.prov||0})});
   const L=[...m.values()];
   /* junta equipes repetidas: mesmo nome com/sem acento, e apelidos da mesma equipe */
   const semAc=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s*-\s*/g,' - ').replace(/\s+/g,' ').trim();
@@ -339,7 +341,7 @@ function preencherFiltros(){
   $('#empsL').innerHTML=[...new Set(P.filter(p=>p.t==='T').map(p=>p.emp))].sort().map(x=>`<option value="${esc(x)}">`).join('');
   $('#data').value=st.data;$('#data').max=hojeL();
 }
-const tag=p=>p.t==='T'?`<span class="tag">TERC.</span>`:p.t==='V'?`<span class="tag v">VISIT.</span>`:'';
+const tag=p=>p.prov?`<span class="tag v">PROVIS.</span>`:p.t==='T'?`<span class="tag">TERC.</span>`:p.t==='V'?`<span class="tag v">VISIT.</span>`:'';
 
 function renderAp(){
   const d=st.data;
@@ -397,17 +399,22 @@ $('#okNao').onclick=()=>{const m=$('#motivo').value.trim();if(!m){$('#motivo').f
 $('#fecharSig').onclick=()=>$('#dSig').close();
 
 /* ======== terceiros e visitantes ======== */
-const pintaTipo=()=>{[...$('#tipoT').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.t===st.tipo));$('#tEmpL').hidden=st.tipo==='V'};
-$('#addT').onclick=()=>{$('#fTer').reset();st.tipo='T';pintaTipo();$('#dTer').showModal()};
+const pintaTipo=()=>{[...$('#tipoT').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.t===st.tipo));$('#tEmpL').hidden=st.tipo!=='T'};
+$('#addT').onclick=()=>{$('#fTer').reset();st.tipo='E';pintaTipo();$('#dTer').showModal()};
 $('#fecharTer').onclick=()=>$('#dTer').close();
 $('#tipoT').onclick=e=>{const b=e.target.closest('button');if(b){st.tipo=b.dataset.t;pintaTipo()}};
 $('#tNome').oninput=()=>$('#tNome').setCustomValidity('');
 $('#fTer').onsubmit=async e=>{e.preventDefault();const nome=$('#tNome').value.trim().toUpperCase().replace(/\s+/g,' ');if(!nome)return;
   if(P.some(p=>p.nome===nome&&ativoEm(p,st.data))){$('#tNome').setCustomValidity('Esse nome já está na lista');$('#tNome').reportValidity();return}
-  const emp=st.tipo==='V'?'VISITANTE':($('#tEmp').value.trim().toUpperCase()||'SEM EMPRESA');
-  const p={id:'P'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),nome,emp,fun:$('#tFun').value.trim().toUpperCase(),t:st.tipo,obra:$('#tObra').value};
+  const sem=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().split(' ').filter(w=>w.length>2);
+  const nn=sem(nome);const parec=P.filter(p=>ativoEm(p,st.data)&&(()=>{const o=sem(p.nome);if(!o.length||!nn.length||o[0]!==nn[0])return false;const c=nn.filter(w=>o.includes(w)).length;return c/Math.max(o.length,nn.length)>=0.6})());
+  if(parec.length&&!confirmar('Já existe na lista: '+parec.slice(0,3).map(p=>p.nome).join(', ')+'. Se for a mesma pessoa, cancele e assine pelo nome que já está lá. Incluir mesmo assim?'))return;
+  let tipo=st.tipo;const empDig=$('#tEmp').value.trim().toUpperCase();
+  if(tipo==='T'&&/^COMPEC( GALASSO)?$/.test(empDig.normalize('NFD').replace(/[\u0300-\u036f]/g,'')))tipo='E';
+  const emp=tipo==='V'?'VISITANTE':tipo==='E'?'COMPEC':(empDig||'SEM EMPRESA');
+  const p={id:'P'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),nome,emp,fun:$('#tFun').value.trim().toUpperCase(),t:tipo==='E'?'':tipo,obra:$('#tObra').value,prov:tipo==='E'?1:0};
   EXTRA.push(p);LS.set('extra',EXTRA);
-  await fila.add({uid:'0pessoa|'+p.id,tipo:'pessoa',id:p.id,nome:p.nome,emp:p.emp,fun:p.fun,t:p.t,obra:p.obra});
+  await fila.add({uid:'0pessoa|'+p.id,tipo:'pessoa',id:p.id,nome:p.nome,emp:p.emp,fun:p.fun,t:tipo,obra:p.obra});
   P=pessoas();preencherFiltros();$('#dTer').close();st.busca=nome;$('#busca').value=nome;await contaFila();renderAp();sincronizar()};
 
 /* ======== sincronização ======== */
@@ -447,7 +454,7 @@ setInterval(()=>sincronizar(),30000);
 
 /* ======== pessoas (administrativo) ======== */
 function renderPe(){const q=$('#buscaP').value.trim().toUpperCase(),f=$('#fPes').value,h=hojeL();
-  const F=P.filter(p=>(!q||p.nome.toUpperCase().includes(q))&&(f==='D'?!ativoEm(p,h):ativoEm(p,h)&&(f==='A'||(f==='?'&&!p.obra)||(f===p.t))));
+  const F=P.filter(p=>(!q||p.nome.toUpperCase().includes(q))&&(f==='D'?!ativoEm(p,h):ativoEm(p,h)&&(f==='A'||(f==='?'&&!p.obra)||(f==='N'&&p.prov)||(f===p.t))));
   $('#listaP').innerHTML=F.length?F.slice(0,300).map(p=>{const at=ativoEm(p,h);
     return `<div class="p"><div><b>${esc(p.nome)}${tag(p)}</b><span>${at?(p.obra?'Obra principal CG '+esc(p.obra):'<span class="q">Sem obra principal</span>'):'Desligado em '+br(p.desl)} · ${esc(p.t==='T'?p.emp:p.eq||'')}</span></div>
     <div class="row" style="justify-content:end"><select data-ob="${esc(p.id)}" aria-label="Obra principal"><option value="">Obra —</option><option value="256"${p.obra==='256'?' selected':''}>CG 256</option><option value="257"${p.obra==='257'?' selected':''}>CG 257</option></select><button class="btn sec" data-x="${esc(p.id)}" data-at="${at?1:0}">${at?'Desligar':'Reativar'}</button></div></div>`}).join(''):'<div class="empty">Ninguém encontrado.</div>'}
